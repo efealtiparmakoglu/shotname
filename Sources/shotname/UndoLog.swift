@@ -76,29 +76,24 @@ public struct UndoLog {
     /// renames were actually reversed.
     @discardableResult
     public func undo(count: Int) throws -> Int {
-        let all = entries()
-        guard !all.isEmpty else { return 0 }
-        let windowStart = all.count > count ? all.count - count : 0
+        guard count > 0 else { return 0 }
         let manager = FileManager.default
+        var remaining = entries()
         var undone = 0
-        // Entries the window could not undo (the file moved on) stay in the
-        // log; entries we did undo are dropped, older ones are untouched.
-        var keep = Array(all[0..<windowStart])
-        for index in windowStart..<all.count {
-            let entry = all[index]
-            let from = URL(fileURLWithPath: entry.directory).appendingPathComponent(entry.to)
-            let to = URL(fileURLWithPath: entry.directory).appendingPathComponent(entry.from)
-            if manager.fileExists(atPath: from.path) {
-                if manager.fileExists(atPath: to.path) {
-                    try manager.removeItem(at: to)
-                }
-                try manager.moveItem(at: from, to: to)
-                undone += 1
-            } else {
-                keep.append(entry)
-            }
+        // A later rename may depend on an earlier one (a -> b -> c).
+        // Never replace an occupied path or follow a broken chain into
+        // an unrelated file. Leave the blocked entry in place for retry.
+        while undone < count, let entry = remaining.last {
+            let directory = URL(fileURLWithPath: entry.directory)
+            let source = directory.appendingPathComponent(entry.to)
+            let original = directory.appendingPathComponent(entry.from)
+            guard manager.fileExists(atPath: source.path),
+                  !manager.fileExists(atPath: original.path) else { break }
+            try manager.moveItem(at: source, to: original)
+            remaining.removeLast()
+            undone += 1
         }
-        let remaining = keep
+        guard undone > 0 else { return 0 }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         var text = ""
