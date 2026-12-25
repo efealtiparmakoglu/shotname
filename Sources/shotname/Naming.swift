@@ -71,12 +71,12 @@ public struct NameTemplate {
     }
 }
 
-/// Guess which app a screenshot came from, from macOS metadata when
-/// available, otherwise from the file name itself.
+/// Infer a source label from a screenshot file name.
 public func inferApp(from fileName: String) -> String {
     let patterns: [(String, String)] = [
         ("Screenshot (\\d{4}-\\d{2}-\\d{2}) at (\\d{2})[.:](\\d{2})[.:](\\d{2}).*", "Screenshot"),
         ("Screen Shot (\\d{4}-\\d{2}-\\d{2}) at (\\d{2})[.:](\\d{2})[.:](\\d{2}).*", "Screen Shot"),
+        (#"^Ekran Resmi \d{4}-\d{2}-\d{2} \d{2}[.:]\d{2}[.:]\d{2}(?: \(\d+\))?(?:\.[^.]+)?$"#, "Screenshot"),
         ("(?i)chrome", "Chrome"),
         ("(?i)safari", "Safari"),
         ("(?i)firefox", "Firefox"),
@@ -155,8 +155,9 @@ public func planRenames(
         ))
         candidate = rules.transform(candidate)
         if candidate.isEmpty { candidate = stem }
-        // a template that omits {ext} must not strip the file's extension
-        if (candidate as NSString).pathExtension.isEmpty && !ext.isEmpty {
+        // A timestamp ending in ".07" is part of the stem, not an image suffix.
+        let endsWithStem = template.raw.hasSuffix("{name}") && candidate.hasSuffix(stem)
+        if (candidate as NSString).pathExtension.isEmpty || endsWithStem {
             candidate = "\(candidate).\(ext)"
         }
 
