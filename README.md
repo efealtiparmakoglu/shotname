@@ -28,7 +28,7 @@ you put anything back.
 - **Rules that read like rules.** `Screenshot => screen`, and
   `IMG (\d+) => capture-$1 (regex)` for the rest. The first matching rule
   wins; unmatched names pass through untouched.
-- **App inference.** macOS's own screenshot names, plus Chrome, Safari,
+- **App inference.** English and Turkish macOS screenshot names, plus Chrome, Safari,
   Slack, Discord, Terminal — from the file name, no metadata APIs
   required, and `unknown` rather than a guess when nothing matches.
 - **Undo that keeps its promises.** Every run appends JSON lines
@@ -41,6 +41,10 @@ you put anything back.
   `launchctl load` line — the scheduled version is one command away.
 - **Dry run by default for planning.** `plan` prints the whole mapping
   and touches nothing; `run` moves files and writes the log.
+
+## Turkish screenshot names
+
+A name such as **Ekran Resmi 2026-12-01 09.05.07.png** maps to the same Screenshot label as the English format. When a template keeps the original stem, the dots in the time stay in the name and the image extension is preserved.
 
 ## Usage
 

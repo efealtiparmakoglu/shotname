@@ -82,6 +82,12 @@ final class AppInferenceTests: XCTestCase {
         XCTAssertEqual(inferApp(from: "Screen Shot 2026-09-27 at 14.05.09.png"), "Screen Shot")
     }
 
+    func testTurkishDesktopScreenshotNames() {
+        XCTAssertEqual(inferApp(from: "Ekran Resmi 2026-12-01 09.05.07.png"), "Screenshot")
+        XCTAssertEqual(inferApp(from: "Ekran Resmi 2026-12-01 09.05.07 (2).png"), "Screenshot")
+        XCTAssertEqual(inferApp(from: "Ekran Resmi örnek.png"), "unknown")
+    }
+
     func testKnownAppNames() {
         XCTAssertEqual(inferApp(from: "chrome-screenshot.png"), "Chrome")
         XCTAssertEqual(inferApp(from: "Safari_2026.png"), "Safari")
@@ -107,6 +113,16 @@ final class PlanTests: XCTestCase {
     private func addFile(_ name: String, bytes: Int = 8) throws {
         let data = Data(repeating: 0x41, count: bytes)
         try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+    }
+
+    func testTimeInOriginalNameIsNotAnExtension() throws {
+        let file = "Ekran Resmi 2026-12-01 09.05.07.png"
+        try addFile(file)
+        for template in ["{app}-{name}", "{app}-{name}.{ext}", "{app}-{name}.png"] {
+            let plan = try planRenames(in: directory, template: NameTemplate(template),
+                                       rules: RuleSet(), dryRun: true)
+            XCTAssertEqual(plan.first?.to, "Screenshot-" + file, template)
+        }
     }
 
     func testDryRunChangesNothing() throws {
