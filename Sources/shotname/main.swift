@@ -108,10 +108,15 @@ case "plan", "run":
 
 case "undo":
     let log = UndoLog(path: logPath)
-    let count = flags.int("count", default: 1)
+    guard !flags.has("count"), let count = Int(flags.string("count", default: "1")), count > 0 else {
+        fail("--count must be a positive integer", code: 2)
+    }
     do {
         let undone = try log.undo(count: count)
         print("undid \(undone) rename(s)")
+        if undone < count, let blocked = log.entries().last {
+            fail("undo stopped at \(blocked.to). Check that the renamed file exists and \(blocked.from) is free.")
+        }
         if undone == 0 { exit(1) }
     } catch {
         fail("undo failed: \(error)")

@@ -33,8 +33,9 @@ you put anything back.
   required, and `unknown` rather than a guess when nothing matches.
 - **Undo that keeps its promises.** Every run appends JSON lines
   (`old -> new`, directory, timestamp) to a log; `undo` reverses the
-  newest entries, keeps the ones it could not reverse, and leaves the
-  older ones intact so a second `undo` still works.
+  newest entries first. If the renamed file is missing or its original
+  name is occupied, undo stops with exit code 1. The blocked entry and
+  all older entries stay in the log. Resolve the conflict and retry.
 - **LaunchAgent template.** `shotname launchagent` writes a plist with
   `StartInterval`, `RunAtLoad` and log paths, and prints the
   `launchctl load` line — the scheduled version is one command away.
@@ -58,7 +59,7 @@ directory), 2 usage error.
 ## Development
 
 ```sh
-make test    # 22 XCTest cases + a CLI end-to-end run
+make test    # XCTest cases + a CLI end-to-end run
 ```
 
 The suite covers rule parsing (including the regex form), template

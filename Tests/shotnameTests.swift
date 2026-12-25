@@ -213,6 +213,47 @@ final class UndoLogTests: XCTestCase {
         XCTAssertEqual(try log.undo(count: 1), 0)
     }
 
+    func testOccupiedOriginalIsPreservedAndUndoCanBeRetried() throws {
+        let root = URL(fileURLWithPath: directory)
+        let old = root.appendingPathComponent("old.png")
+        let new = root.appendingPathComponent("new.png")
+        try addFile("old.png")
+        let actions = try planRenames(in: directory, template: NameTemplate("new"),
+                                      rules: RuleSet(), dryRun: false)
+        let log = UndoLog(path: logPath)
+        try log.record(actions, in: directory)
+        try Data("replacement".utf8).write(to: old)
+
+        XCTAssertEqual(try log.undo(count: 1), 0)
+        XCTAssertEqual(try Data(contentsOf: old), Data("replacement".utf8))
+        XCTAssertEqual(try Data(contentsOf: new), Data("x".utf8))
+        XCTAssertEqual(log.entries().count, 1)
+
+        try FileManager.default.moveItem(at: old, to: root.appendingPathComponent("saved.png"))
+        XCTAssertEqual(try log.undo(count: 1), 1)
+        XCTAssertEqual(try Data(contentsOf: old), Data("x".utf8))
+        XCTAssertTrue(log.entries().isEmpty)
+    }
+
+    func testBatchUndoFollowsChainedRenamesInReverse() throws {
+        try addFile("a.png")
+        let log = UndoLog(path: logPath)
+        for name in ["b", "c"] {
+            let actions = try planRenames(in: directory, template: NameTemplate(name),
+                                          rules: RuleSet(), dryRun: false)
+            try log.record(actions, in: directory)
+        }
+        try addFile("b.png")
+        XCTAssertEqual(try log.undo(count: 2), 0)
+        XCTAssertEqual(log.entries().map { $0.from }, ["a.png", "b.png"])
+        let root = URL(fileURLWithPath: directory)
+        try FileManager.default.moveItem(at: root.appendingPathComponent("b.png"),
+                                         to: root.appendingPathComponent("unrelated.png"))
+        XCTAssertEqual(try log.undo(count: 2), 2)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory + "/a.png"))
+        XCTAssertTrue(log.entries().isEmpty)
+    }
+
     func testUndoUndoesNewestFirst() throws {
         // two real runs, so the files on disk match what the log claims
         try addFile("a.png")
